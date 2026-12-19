@@ -1,4 +1,5 @@
 global using static FishMode.Utilities.Extensions;
+using FishMode.Common;
 using FishMode.Content.KrillTree;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -27,6 +28,17 @@ public static class Extensions
             Vector2 origin = (source?.Size() ?? texture.Size()) * 0.5f;
             spriteBatch.Draw(texture, drawPos, source, color, angleTo + MathHelper.PiOver2, origin, scale, SpriteEffects.None, 0f);
         }
+    }
+    public static bool CircleVAABBCollision(this Rectangle aabb, Vector2 circleCenter, float radius)
+    {
+        var off = circleCenter - aabb.Center.ToVector2();
+        if (Math.Abs(off.X) > aabb.Width / 2f + radius
+        || Math.Abs(off.Y) > aabb.Height / 2f + radius) return false;
+        if (Math.Abs(off.X) < aabb.Width / 2f || Math.Abs(off.Y) < aabb.Height / 2f) return true;
+        var distSq =
+            (off.X - aabb.Width / 2f) * (off.X - aabb.Width / 2f) +
+            (off.Y - aabb.Height / 2f) * (off.Y - aabb.Height / 2f);
+        return distSq < radius * radius;
     }
     private static int GetTypeIDFromModType<T>() where T : ModType
     {
@@ -65,5 +77,9 @@ public static class Extensions
         Math.Clamp(p.Y, rect.Top, rect.Bottom)
         );
         //closestpointinrect just snaps to each edge
+    }
+    extension(Player player)
+    {
+        public bool controlDownRelease => player.GetModPlayer<FishPlayer>().controlDownRelease;
     }
 }

@@ -1,8 +1,9 @@
+using Daybreak.Rendering.V1;
 using FishMode.Common;
-using FishMode.Core.Drawing;
 using FishMode.Core.Physics;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Terraria;
@@ -33,6 +34,7 @@ public class PlayerFishDrawer : ILoadable
     {
         orig(self);
         BuildPlayerMeshes();
+
         if (vertices.Count == 0) return;
 
         effect.Projection = Matrix.CreateOrthographicOffCenter(0, Main.screenWidth, Main.screenHeight, 0, -1f, 1f);
@@ -40,120 +42,112 @@ public class PlayerFishDrawer : ILoadable
         effect.View = Main.GameViewMatrix.TransformationMatrix;
 
         var gd = Main.graphics.GraphicsDevice;
-
         effect.Texture = PlayerRenderTarget.Target;
         effect.TextureEnabled = true;
         effect.CurrentTechnique.Passes[0].Apply();
-        gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, [..vertices], 0, vertices.Count - 2);
 
-        if (!ModContent.GetInstance<FishModeConfig>().DebugDraw) return;
+        gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, [.. vertices], 0, vertices.Count - 2);
 
-        Main.spriteBatch.Begin();
-        Main.spriteBatch.transformMatrix = Main.GameViewMatrix.TransformationMatrix;
-        foreach (var player in Main.ActivePlayers)
+        if (!FishModeConfig.Instance.DebugDraw) return;
+        using var scope = Main.spriteBatch.Scope();
+        Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.Default, RasterizerState.CullNone, null, Main.GameViewMatrix.TransformationMatrix);
+        foreach(var p in Main.ActivePlayers)
         {
-            var fplr = player.GetModPlayer<FishPlayer>();
-            foreach (var particle in fplr.Body.particles)
+            foreach(var particle in p.GetModPlayer<FishPlayer>().Body.particles)
             {
-                foreach (var constraint in particle.Constraints)
-                {
-                    if (constraint is not DistanceConstraint dc) continue;
-                    var px = TextureAssets.MagicPixel.Value;
-                    var width = 2f;
-                    var length = dc.ParticleB.Position.Distance(particle.Position);
-
-                    var scale = new Vector2(width / px.Width, length / px.Height);
-                    var og = px.Size() / 2f;
-                    var rot = dc.ParticleB.Position.DirectionTo(particle.Position).ToRotation() + MathHelper.PiOver2;
-                    Main.spriteBatch.Draw(px, (particle.Position + dc.ParticleB.Position) / 2f - Main.screenPosition, null, Color.White, rot, og, scale, SpriteEffects.None, 0f);
-                }
-
-                var rect = new Rectangle((int)(particle.Position.X - particle.Radius - Main.screenPosition.X), (int)(particle.Position.Y - particle.Radius - Main.screenPosition.Y), (int)(particle.Radius * 2), (int)(particle.Radius * 2));
-                Main.spriteBatch.Draw(TextureAssets.Extra[ExtrasID.MoonLordEye].Value, rect, Color.White * 1f);
+                var t = Assets.Textures.UI.Circle.Asset.Value;
+                Main.spriteBatch.Draw(t, particle.Position - Main.screenPosition, null, Color.White * 0.2f, 0f, t.Size() / 2f, particle.Radius / t.Size().X * 2f, SpriteEffects.None, 0f);
             }
         }
-        Main.spriteBatch.End();
     }
 
     public void Unload() { }
+
     private static List<VertexPositionColorTexture> vertices = [];
-    //this sucks
-    private static Color FromVec3(Vector3 vector3) => new(vector3.X, vector3.Y, vector3.Z, 1f);
+    public static float TopVisualExtension { get; set; } = 20f;
+    public static float BottomVisualExtension { get; set; } = 0f;
+
+    private static Color FromVec3(Vector3 v) => new(v.X, v.Y, v.Z, 1f);
     private static void BuildPlayerMeshes()
     {
         vertices = [];
+
         foreach (var player in Main.ActivePlayers)
         {
             var fplr = player.GetModPlayer<FishPlayer>();
             var particles = fplr.Body.particles;
-            var points = particles.Select(p => p.Position).ToList();
+            int count = particles.Count;
+            if (count == 0) continue;
+
             var source = PlayerRenderTarget.GetPlayerSource(player.whoAmI);
+            var uvLeft = source.X / (float)PlayerRenderTarget.Target.Width;
+            var uvRight = source.Right / (float)PlayerRenderTarget.Target.Width;
+            const float startY = 0.26f;
+            const float endY = 0.74f;
+            const float widthMultiplier = 3.2f;
 
-            if (!player.dead)
+            var globalColor = Lighting.GetSubLight(player.Center);
+
+            var t = new Vector2[count - 1];
+            var n = new Vector2[count - 1];
+
+            for (int i = 0; i < count - 1; i++)
             {
-                points.Insert(0, points[0] - (points[1] - points[0]));
-                points.Insert(0, points[0] - (points[1] - points[0]));
-                points.Add(points[^1] + (points[^1] - points[^2]));
-                points.Add(points[^1] + (points[^1] - points[^2]));
+                t[i] = Vector2.Normalize(particles[i + 1].Position - particles[i].Position);
+                n[i] = new(-t[i].Y, t[i].X);
             }
 
-            float width = source.Width;
-            float height = source.Height;
-            float startX = source.X / PlayerRenderTarget.Target.Width;
-            float endX = (source.X + width) / PlayerRenderTarget.Target.Width;
-            float startY = 0f;
-            float endY = 1f;
+            if (count < 2) continue;
 
-            width *= 0.5f;
+            List<Vector2> pos = [particles[0].Position - t[0] * particles[0].Radius];
 
-            for (int i = 0; i < points.Count - 1; i++)
+            for (int i = 1; i < count; i++)
+                pos.Add((particles[i - 1].Position + particles[i].Position) * 0.5f);
+
+            pos.Add(particles[^1].Position + t[^1] * particles[^1].Radius);
+
+            float bodyLength = 0f;
+            for (int i = 1; i < pos.Count; i++)
+                bodyLength += Vector2.Distance(pos[i - 1], pos[i]);
+
+            float topExtension = MathF.Max(TopVisualExtension, 0f);
+            float bottomExtension = MathF.Max(BottomVisualExtension, 0f);
+            pos.Insert(0, pos[0] - t[0] * topExtension);
+            pos.Add(pos[^1] + t[^1] * bottomExtension);
+
+            float uvExtensionPixels = bodyLength > 0f ? (endY - startY) / bodyLength : 0f;
+            float topExtensionUv = topExtension * uvExtensionPixels;
+            float bottomExtensionUv = bottomExtension * uvExtensionPixels;
+
+            for (int i = 0; i < pos.Count; i++)
             {
-                var normal = GetNormal(points, i);
-                var point = points[i];
-                point -= normal.RotatedBy(MathHelper.PiOver2) * 0.5f;
+                var p = pos[i];
+                var normal = i switch
+                {
+                    0 or 1 => n[0],
+                    _ when i >= pos.Count - 2 => n[^1],
+                    _ => n[i - 2]
+                };
+                var particleIndex = Math.Clamp(i - 2, 0, count - 1);
+                var radius = particles[particleIndex].Radius * widthMultiplier;
+                var left = p + normal * radius;
+                var right = p - normal * radius;
 
-                var left = point + normal * width;
-                var right = point - normal * width;
-                var colorLeft = FromVec3(Lighting.GetSubLight(left));
-                var colorRight = FromVec3(Lighting.GetSubLight(right));
+                var colorL = FishModeConfig.Instance!.AccuratePlayerLighting ? Lighting.GetSubLight(left) : globalColor;
+                var colorR = FishModeConfig.Instance!.AccuratePlayerLighting ? Lighting.GetSubLight(right) : globalColor;
 
-                var texCoordY = i / (float)(points.Count - 1);
-                texCoordY = MathHelper.Lerp(startY, endY, texCoordY);
+                float uvY = i switch
+                {
+                    0 => MathF.Max(0f, startY - topExtensionUv),
+                    1 => startY,
+                    _ when i == pos.Count - 2 => endY,
+                    _ when i == pos.Count - 1 => MathF.Min(1f, endY + bottomExtensionUv),
+                    _ => MathHelper.Lerp(startY, endY, (float)(i - 1) / count)
+                };
 
-                vertices.Add(new(new(left, 0f), colorLeft, new(startX, texCoordY)));
-                vertices.Add(new(new(right, 0f), colorRight, new(endX, texCoordY)));
-
-                var nextNormal = GetNormal(points, i + 1);
-                var nextPoint = points[i + 1];
-                    
-                var nextLeft = nextPoint + nextNormal * width;
-                var nextRight = nextPoint - nextNormal * width;
-                var nextColorLeft = FromVec3(Lighting.GetSubLight(nextLeft));
-                var nextColorRight = FromVec3(Lighting.GetSubLight(nextRight));
-
-                var nextTexCoordY = (i + 1) / (float)(points.Count - 1);
-                nextTexCoordY = MathHelper.Lerp(startY, endY, nextTexCoordY);
-
-                vertices.Add(new(new(nextLeft, 0f), nextColorLeft, new(startX, nextTexCoordY)));
-                vertices.Add(new(new(nextRight, 0f), nextColorRight, new(endX, nextTexCoordY)));
+                vertices.Add(new(left.ToVector3(), FromVec3(colorL), new(uvLeft, uvY)));
+                vertices.Add(new(right.ToVector3(), FromVec3(colorR), new(uvRight, uvY)));
             }
-        }
-    }
-    private static Vector2 GetNormal(List<Vector2> points, int index)
-    {
-        if (index == 0)
-        {
-            Vector2 d = (points[1] - points[0]).SafeNormalize(Vector2.Zero);
-            return new(-d.Y, d.X);
-        }
-        else if (index == points.Count - 1)
-        {
-            Vector2 d = (points[index] - points[index - 1]).SafeNormalize(Vector2.Zero);
-            return new(-d.Y, d.X);
-        } else
-        {
-            Vector2 delta = (points[index + 1] - points[index - 1]).SafeNormalize(Vector2.Zero);
-            return new(-delta.Y, delta.X);
         }
     }
 }

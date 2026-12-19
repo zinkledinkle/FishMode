@@ -83,6 +83,7 @@ public class KrillTreeUI : UIState
     private static KrillTree? PlayerTree => ModPlayer?.KrillTree;
     private static readonly RasterizerState ScissorRasterizer = new() { ScissorTestEnable = true };
     private static Rectangle ScissorRect => panel?.GetDimensions().ToRectangle() ?? Rectangle.Empty;
+    private const float NodeBoundsPadding = 40f;
     private static SoundStyle UnlockKrill = new("FishMode/Assets/Sounds/UI/UnlockKrill", SoundType.Sound)
     {
         Volume = 0.65f,
@@ -114,7 +115,7 @@ public class KrillTreeUI : UIState
     internal static int hoverKrillID;
     internal static List<int> hoverCombos = [];
     internal static int hoverLevel;
-    private readonly List<float> equipScales = [1,1,1,1,1];
+    private readonly float[] equipScales = [1, 1, 1, 1, 1, 1];
     public static void RecheckUnlocks()
     {
         foreach (var node in nodes)
@@ -200,10 +201,6 @@ public class KrillTreeUI : UIState
         }
 
         meter.SetValue(ModPlayer.KrillPoints);
-
-        float xRange = 300f;
-        float yRange = 200f;
-        Pan = Vector2.Clamp(Pan, new(-xRange, -yRange), new(xRange, yRange));
     }
     public static void ScrollWheel(UIScrollWheelEvent evt, UIElement _)
     {
@@ -213,6 +210,7 @@ public class KrillTreeUI : UIState
     }
     public static void LeftClick(UIMouseEvent evt, UIElement _)
     {
+        ModPlayer.KrillPoints = 99999f;
         if (HoveringNodeIndex < 0) return;
         var node = nodes[HoveringNodeIndex];
         var level = KrillTree.Krills[node.ID].Level;
@@ -254,15 +252,21 @@ public class KrillTreeUI : UIState
         DrawPanel(spriteBatch);
         DrawOcean(spriteBatch);
 
-        spriteBatch.rasterizerState = ScissorRasterizer;
-        spriteBatch.GraphicsDevice.ScissorRectangle = ScissorRect;
-        spriteBatch.samplerState = SamplerState.PointClamp;
-        foreach (var node in nodes)
-            node.DrawConnections(spriteBatch);
-        foreach (var node in nodes)
-            node.Draw(spriteBatch);
+        var scope = spriteBatch.Scope();
+        {
+            spriteBatch.Begin();
+            spriteBatch.rasterizerState = ScissorRasterizer;
+            spriteBatch.GraphicsDevice.ScissorRectangle = ScissorRect;
+            spriteBatch.samplerState = SamplerState.PointClamp;
+            foreach (var node in nodes)
+                node.DrawConnections(spriteBatch);
+            foreach (var node in nodes)
+                node.Draw(spriteBatch);
 
-        DrawSelected(spriteBatch);
+            DrawSelected(spriteBatch);
+        }
+        scope.Dispose();
+
         meter.Draw(spriteBatch);
         DrawParticles(spriteBatch, dt);
         DrawTooltip(spriteBatch);
@@ -271,6 +275,25 @@ public class KrillTreeUI : UIState
         hover = MathHelper.Clamp(hover, 0, 1);
         hoverCombos = [];
         Zoom = MathHelper.Lerp(Zoom, targetZoom, (float)dt * 10f);
+        ClampPan();
+    }
+    private static void ClampPan()
+    {
+        if (panel == null) return;
+        var dimensions = panel.GetInnerDimensions();
+        const float minX = -1000;
+        const float maxX = 1000;
+        const float minY = -800;
+        const float maxY = 800;
+        float halfViewWidth = dimensions.Width / (2f * Zoom);
+        float halfViewHeight = dimensions.Height / (2f * Zoom);
+
+        float minPanX = maxX - minX <= 2f * halfViewWidth ? -(minX + maxX) / 2f : halfViewWidth - maxX;
+        float maxPanX = maxX - minX <= 2f * halfViewWidth ? minPanX : -minX - halfViewWidth;
+        float minPanY = maxY - minY <= 2f * halfViewHeight ? -(minY + maxY) / 2f : halfViewHeight - maxY;
+        float maxPanY = maxY - minY <= 2f * halfViewHeight ? minPanY : -minY - halfViewHeight;
+
+        Pan = new Vector2(MathHelper.Clamp(Pan.X, minPanX, maxPanX), MathHelper.Clamp(Pan.Y, minPanY, maxPanY));
     }
     private static void DrawPanel(SpriteBatch spriteBatch)
     {
@@ -407,6 +430,12 @@ public class KrillTreeUI : UIState
 
             float rot = (float)Math.Sin(Main.timeForVisualEffects / 60f + offsetForSine) * 0.1f;
             var scale = equipScales[i] * 2;
+            const int shadowDirections = 5;
+            for (int j = 0; j < shadowDirections; j++)
+            {
+                var shadowOffset = ((j / (float)shadowDirections * MathF.Tau) + ((float)Main.timeForVisualEffects * 0.01f)).ToRotationVector2() * 3f;
+                spriteBatch.Draw(texture, pos + krillOffset + shadowOffset, null, Color.Black * (1 / (float)shadowDirections), rot, texture.Size() / 2f, scale * 1.1f, SpriteEffects.None, 0f);
+            }
             spriteBatch.Draw(texture, pos + krillOffset, null, Color.White, rot, texture.Size() / 2f, scale, SpriteEffects.None, 0f);
         }
     }
@@ -424,7 +453,8 @@ public class KrillTreeUI : UIState
                 2 => Color.LightGreen,
                 3 => Color.Cyan,
                 4 => Color.Orange,
-                _ => Color.Red
+                5 => Color.Red,
+                _ => Main.DiscoColor,
             };
 
             var pos = Main.MouseScreen;
@@ -477,8 +507,8 @@ public class KrillTreeUI : UIState
 
             spriteBatch.End();
             var matrix = Main.UIScaleMatrix;
-            float minSkew = -0.1f;
-            float maxSkew = -0.2f;
+            const float minSkew = -0.1f;
+            const float maxSkew = -0.2f;
             var skew = MathHelper.Lerp(minSkew, maxSkew, MathF.Sin((float)Main.timeForVisualEffects / 60f) * 0.5f + 0.5f);
             matrix.M21 = skew;
             var invMatrix = Matrix.Invert(matrix);
@@ -533,28 +563,52 @@ public class KrillTreeUI : UIState
                 2 => [new(-20, 0), new(20, 0)],
                 3 => [new(-20, -10), new(0, 10), new(20, -10)],
                 4 => [new(-20, -5), new(20, -5), new(-20, 25), new(20, 25)],
-                _ => [new(-40, -5), new(0, -5), new(40, -5), new(-20, 20), new(20, 20)],
+                5 => [new(-40, -5), new(0, -5), new(40, -5), new(-20, 20), new(20, 20)],
+                _ => [
+                    new Vector2(0, -25).RotatedBy(Main.timeForVisualEffects * 0.03f) + Vector2.UnitY * 10f,
+                    new Vector2(0, -25).RotatedBy(Main.timeForVisualEffects * 0.03f + MathHelper.Pi / 3f)+ Vector2.UnitY * 10f,
+                    new Vector2(0, -25).RotatedBy(Main.timeForVisualEffects * 0.03f + MathHelper.Pi / 3f * 2)+ Vector2.UnitY * 10f,
+                    new Vector2(0, 25).RotatedBy(Main.timeForVisualEffects * 0.03f)+ Vector2.UnitY * 10f,
+                    new Vector2(0, 25).RotatedBy(Main.timeForVisualEffects * 0.03f + MathHelper.Pi / 3f)+ Vector2.UnitY * 10f,
+                    new Vector2(0, 25).RotatedBy(Main.timeForVisualEffects * 0.03f + MathHelper.Pi / 3f * 2)+ Vector2.UnitY * 10f,
+                ]
             };
             var basePos = pos + new Vector2(paddedLengthForStars - 60, 45);
             var star = Assets.Textures.UI.Star.Asset.Value;
+            var glow = Assets.Textures.UI.Glow.Asset.Value;
+            var storig = star.Size() / 2f;
+            var glorig = glow.Size() / 2f;
             float time = (float)Main.timeForVisualEffects / 60f;
             foreach (var offset in starPositions)
             {
                 var starpos = basePos + offset;
-                float rot = MathF.Sin(time * 3.2f + offset.Y + offset.X) * 0.1f;
-                float bob = MathF.Sin(time * 2.6f + offset.Y + offset.X) * 2f;
-                starpos.Y += bob;
+                float rot;
+                Vector2 bob;
+                if (hoverLevel < 6)
+                {
+                    rot = MathF.Sin(time * 3.2f + offset.Y + offset.X) * 0.1f;
+                    bob = Vector2.UnitY * MathF.Sin(time * 2.6f + offset.Y + offset.X) * 2f;
+                } else
+                {
+                    rot = offset.ToRotation() + MathHelper.PiOver2;
+                    bob = Vector2.Normalize(offset) * MathF.Sin(time * 2.6f) * 2f;
+                }
+                starpos += bob;
                 float alpha = Math.Max(0, eased * 3 - 2);
-                spriteBatch.Draw(star, starpos, null, color * alpha, rot, star.Size() / 2f, 1f, SpriteEffects.None, 0f);
+                spriteBatch.Draw(glow, starpos, null, color with { A = 0 } * alpha * (hoverLevel * 0.16f), rot, glorig, 0.12f, SpriteEffects.None, 0f);
+                spriteBatch.Draw(star, starpos, null, color * alpha, rot, storig, 1f, SpriteEffects.None, 0f);
             }
         }
         scope.Dispose();
     }
     private static void DrawOcean(SpriteBatch spriteBatch)
     {
+        var shaderAsset = Assets.Effects.UIOceanShader.Asset;
+        shaderAsset.Wait();
+        var shader = shaderAsset.Value;
         var scope = spriteBatch.Scope();
         {
-            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.Default, ScissorRasterizer, Assets.Effects.UIOceanShader.Asset.Value, Main.UIScaleMatrix);
+            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.Default, ScissorRasterizer, shader, Main.UIScaleMatrix);
             spriteBatch.GraphicsDevice.ScissorRectangle = ScissorRect;
 
             var rect = panel.GetInnerDimensions().ToRectangle();
@@ -562,7 +616,6 @@ public class KrillTreeUI : UIState
             var pixel = TextureAssets.MagicPixel.Value;
             var perlin = Assets.Textures.Noise.Perlin.Asset.Value;
             var vein = Assets.Textures.Noise.Vein.Asset.Value;
-            var shader = Assets.Effects.UIOceanShader.Asset.Value;
 
             var color = new Color(0.15f, 0.05f, 0.6f);
 
@@ -606,7 +659,7 @@ public class KrillNode(int id, Vector2 position)
             var line = Assets.Textures.UI.Line.Asset.Value;
             var arrow = Assets.Textures.UI.Line_arrow.Asset.Value;
 
-            Vector2 otherPos = ((KrillTreeUI.NodePositions[unlockID] + pan) * zoom);
+            Vector2 otherPos = (KrillTreeUI.NodePositions[unlockID] + pan) * zoom;
             float distance = otherPos.Distance(pos);
             Vector2 midPoint = (otherPos + pos) / 2f;
             float lineRot = (otherPos - pos).ToRotation() + MathHelper.PiOver2;
@@ -687,7 +740,7 @@ public class KrillNode(int id, Vector2 position)
         glowAlpha = MathHelper.Lerp(glowAlpha, canUnlock ? 1f : 0f, dt * 2f);
         float actualGlowAlphaLol = glowAlpha * (MathF.Sin(dt * 10) * 0.25f + 0.75f);
 
-        spriteBatch.Draw(shadow, pos, null, Color.Black * (1 - glowAlpha), 0f, glowOrig, 0.25f * zoom, SpriteEffects.None, 0f);
+        spriteBatch.Draw(shadow, pos, null, Color.Black * (1 - glowAlpha), 0f, glowOrig, 0.3f * zoom, SpriteEffects.None, 0f);
         if (glowAlpha > 0.01f)
         {
             spriteBatch.blendState = BlendState.Additive;

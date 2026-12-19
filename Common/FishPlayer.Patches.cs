@@ -1,3 +1,4 @@
+using Daybreak.MonoMod.V1;
 using Microsoft.Xna.Framework;
 using Mono.Cecil.Cil;
 using MonoMod.Cil;
@@ -17,6 +18,7 @@ namespace FishMode.Common;
 public partial class FishPlayer : ModPlayer
 {
     private float startSwingRot = 0f;
+    public bool controlDownRelease;
     public override void Load()
     {
         On_Player.Teleport += static (orig, self, pos, style, extraInfo) =>
@@ -50,6 +52,7 @@ public partial class FishPlayer : ModPlayer
         };
         On_Player.Update += static (orig, self, i) =>
         {
+            self.GetModPlayer<FishPlayer>().controlDownRelease = !self.controlDown;
             self.statLife = 99999;
             var fplr = self.GetModPlayer<FishPlayer>();
             if (!fplr.disable)
@@ -154,35 +157,60 @@ public partial class FishPlayer : ModPlayer
     {
         var c = new ILCursor(il);
         var c2 = c.Clone();
+        var c3 = c.Clone();
 
         //hurttile things
-        var hurtTileMethod = typeof(Player).GetMethod(nameof(Player.GetHurtTile), BindingFlags.NonPublic | BindingFlags.Instance);
-        if (hurtTileMethod == null) return;
-        if (!c.TryGotoNext(i => i.MatchCall(hurtTileMethod))) return;
-        c.Index--;
-        c.RemoveRange(35);
-
-        c.EmitLdarg0(); //player
-        c.EmitDelegate((Player self) =>
+        try
         {
-            var body = self.GetModPlayer<FishPlayer>().Body;
-            if (body == null) return;
-            foreach (var particle in body.particles)
+            var hurtTileMethod = typeof(Player).GetMethod(nameof(Player.GetHurtTile), BindingFlags.NonPublic | BindingFlags.Instance);
+            if (hurtTileMethod == null) return;
+            if (!c.TryGotoNext(i => i.MatchCall(hurtTileMethod))) return;
+            c.Index--;
+            c.RemoveRange(35);
+
+            c.EmitLdarg0(); //player
+            c.EmitDelegate((Player self) =>
             {
-                if (!particle.Grounded) continue;
-                self.ApplyTouchDamage(particle.touchingTileType, particle.tileX, particle.tileY);
-            }
-        });
+                var body = self.GetModPlayer<FishPlayer>().Body;
+                if (body == null) return;
+                foreach (var particle in body.particles)
+                {
+                    if (!particle.Grounded) continue;
+                    self.ApplyTouchDamage(particle.touchingTileType, particle.tileX, particle.tileY);
+                }
+            });
+        }
+        catch { }
 
         //wings
-        var wingMovementMethod = typeof(Player).GetMethod(nameof(Player.WingMovement), BindingFlags.Public | BindingFlags.Instance);
-        if (wingMovementMethod == null) return;
-        if (!c2.TryGotoNext(i => i.MatchCall(wingMovementMethod))) return;
-        var jumpField = typeof(Player).GetField(nameof(Player.jump), BindingFlags.Public | BindingFlags.Instance);
-        if (jumpField == null) return;
-        if (!c2.TryGotoPrev(i => i.MatchLdfld(jumpField))) return;
-        c2.Index--;
-        c2.RemoveRange(3);
+        try
+        {
+            var wingMovementMethod = typeof(Player).GetMethod(nameof(Player.WingMovement), BindingFlags.Public | BindingFlags.Instance);
+            if (wingMovementMethod == null) return;
+            if (!c2.TryGotoNext(i => i.MatchCall(wingMovementMethod))) return;
+            var jumpField = typeof(Player).GetField(nameof(Player.jump), BindingFlags.Public | BindingFlags.Instance);
+            if (jumpField == null) return;
+            if (!c2.TryGotoPrev(i => i.MatchLdfld(jumpField))) return;
+            c2.Index--;
+            c2.RemoveRange(3);
+        } 
+        catch { }
+
+        //gravity swap controls
+        try
+        {
+            if (!c3.TryGotoNext(i => i.MatchLdfld(typeof(Player).GetField(nameof(Player.gravControl2), BindingFlags.Public | BindingFlags.Instance)))) return;
+            if (!c3.TryGotoNext(MoveType.After, i => i.MatchLdfld(typeof(Player).GetField(nameof(Player.controlUp), BindingFlags.Public | BindingFlags.Instance)))) return;
+            c3.EmitPop();
+            c3.EmitLdarg0();
+            c3.EmitLdfld(typeof(Player).GetField(nameof(Player.controlDown), BindingFlags.Public | BindingFlags.Instance));
+            if (!c3.TryGotoNext(MoveType.After, i => i.MatchLdfld(typeof(Player).GetField(nameof(Player.releaseUp), BindingFlags.Public | BindingFlags.Instance)))) return;
+            c3.EmitPop();
+            c3.EmitLdarg0();
+            c3.EmitCallvirt(typeof(Player).GetMethod(nameof(Player.GetModPlayer)).MakeGenericMethod(typeof(FishPlayer)));
+            c3.EmitLdfld(typeof(FishPlayer).GetField(nameof(controlDownRelease)));
+        }
+        catch { }
     }
     private void UsestyleFix(ILContext il)
     {
@@ -261,8 +289,7 @@ public partial class FishPlayer : ModPlayer
             var point = body.particles[index];
             var pos = point.Position;
             var radius = point.Radius;
-            Rectangle rect = new((int)(pos.X - radius), (int)(pos.Y - radius), (int)radius * 2, (int)radius * 2);
-            return rect.Intersects(hitbox);
+            return hitbox.CircleVAABBCollision(point.Position, radius);
         });
 
         c.GotoNext(i => i.MatchBr(out _));
@@ -286,48 +313,22 @@ public partial class FishPlayer : ModPlayer
     {
         var c = new ILCursor(il);
 
-        var loopIndexA = c.Body.Variables.Count;
-        il.Body.Variables.Add(new VariableDefinition(il.Import(typeof(int))));
+        if (!c.TryGotoNext(MoveType.After, 
+            i => i.MatchCall(typeof(Rectangle)
+            .GetMethod(nameof(Rectangle.Intersects), 
+            BindingFlags.Public | BindingFlags.Instance, 
+            [typeof(Rectangle)])))) 
+        return;
 
-        if (!c.TryGotoNext(i => i.MatchLdloca(0))) return;
-        c.RemoveRange(14);
-
-        var loopLabel = il.DefineLabel();
-        var endLoopLabel = il.DefineLabel();
-
-        c.EmitLdcI4(0);
-        c.EmitStloc(loopIndexA); //for loop index
-        c.EmitBr(endLoopLabel);
-
-        c.MarkLabel(loopLabel); //start of loop
-
-        c.EmitLdloca(0); //load rect address
-        c.EmitLdloc(loopIndexA); //load index
-        c.EmitLdarg0(); //load player instance
-        c.EmitDelegate((ref Rectangle rect, int index, Player self) =>
-        {
-            var body = self.GetModPlayer<FishPlayer>().Body;
-            var point = body.particles[index];
-            var pos = point.Position;
-            var radius = point.Radius;
-            rect = new((int)(pos.X - radius), (int)(pos.Y - radius), (int)radius * 2, (int)radius * 2);
-
-            //Dust.QuickBox(rect.TopLeft(), rect.BottomRight(), 0, Color.White, null);
-        });
-
-        c.GotoNext(i => i.MatchRet());
-
-        c.MarkLabel(endLoopLabel);
-
-        c.EmitLdloc(loopIndexA);
-        c.EmitLdcI4(1);
-        c.EmitAdd();
-        c.EmitStloc(loopIndexA);
-
-        c.EmitLdloc(loopIndexA);
+        c.EmitPop();
         c.EmitLdarg0();
-        c.EmitDelegate((Player self) => self.GetModPlayer<FishPlayer>().Body.particles.Count);
-        c.EmitBlt(loopLabel);
+        c.EmitLdloc(5);
+        c.EmitDelegate((Player self, Rectangle npcRect) =>
+        {
+            foreach(var point in self.GetModPlayer<FishPlayer>().Body.particles)
+                if (npcRect.CircleVAABBCollision(point.Position, point.Radius)) return true;
+            return false;
+        });
     }
     #endregion
     #region Detours

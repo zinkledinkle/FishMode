@@ -49,6 +49,7 @@ partial class ModImpl
 }
 public class FishModeConfig : ModConfig
 {
+    [Header("Controls")]
     public override ConfigScope Mode => ConfigScope.ClientSide;
     public enum MovementType
     {
@@ -58,6 +59,11 @@ public class FishModeConfig : ModConfig
     [Cycle]
     [DefaultValue(MovementType.LookAndLock)]
     public MovementType MovementMode {  get; set; }
+
+    [Header("Visual")]
+    [DefaultValue(true)]
+    public bool AccuratePlayerLighting { get; set; }
+
     [Header("CrossMod")]
     [JITWhenModsEnabled("DragonLens")]
     [DefaultValue(false)]
@@ -69,7 +75,7 @@ public class FishModeConfig : ModConfig
     [DefaultValue(16f)]
     [Range(12f, 64f)]
     public int BodyWidth { get; set; }
-    [DefaultValue(12f)]
+    [DefaultValue(10f)]
     [Range(5f, 120f)]
     public int BaseSegmentLength { get; set; }
     [DefaultValue(false)]

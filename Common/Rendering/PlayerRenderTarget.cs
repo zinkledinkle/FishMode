@@ -9,7 +9,7 @@ using MonoMod.Cil;
 using System.Reflection;
 using FishMode.Common;
 
-namespace FishMode.Core.Drawing;
+namespace FishMode.Common.Rendering;
 
 public class PlayerRenderTarget : ILoadable
 {

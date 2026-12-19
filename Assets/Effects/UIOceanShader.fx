@@ -17,24 +17,6 @@ struct VertexShaderOutput
     float2 TexCoord : TEXCOORD0;
 };
 
-float4 sampleBlur(sampler2D s, float2 uv, float blurPx, float2 texel)
-{
-    if (blurPx <= 0)
-        return tex2D(s, uv);
-    float2 offset = texel * blurPx;
-    float amt = 1.f / 9.f;
-    float4 color = tex2D(s, uv) * amt;
-    color += tex2D(s, uv + float2(offset.x, 0)) * amt;
-    color += tex2D(s, uv + float2(-offset.x, 0)) * amt;
-    color += tex2D(s, uv + float2(0, offset.y)) * amt;
-    color += tex2D(s, uv + float2(0, -offset.y)) * amt;
-    color += tex2D(s, uv + float2(offset.x, offset.y)) * amt;
-    color += tex2D(s, uv + float2(-offset.x, offset.x)) * amt;
-    color += tex2D(s, uv + float2(-offset.x, offset.y)) * amt;
-    color += tex2D(s, uv + float2(offset.x, -offset.y)) * amt;
-    return color;
-}
-
 float4 Main(VertexShaderOutput input) : COLOR0
 {
     float2 coords = input.TexCoord;
@@ -63,17 +45,13 @@ float4 Main(VertexShaderOutput input) : COLOR0
         return float4(0, 0, 0, 0);
     }
 
-    float blurFactor = saturate(1 - distance);
-    
-    float2 tx = 1 / uVeinSize.xy;
-
     float2 waveCoords = coords - float2(uTime * 0.08f, uTime * 0.06f / distance);
     waveCoords.y /= 2 * distance;
-    float4 waves = sampleBlur(uImage2, frac(waveCoords / 2), 4 * blurFactor, tx);
+    float4 waves = tex2D(uImage2, frac(waveCoords / 2));
     
     float2 veinCoords = coords + float2(uTime * 0.1f, uTime * 0.03f / distance);
     veinCoords += waves.r * 0.5f;
-    float4 vein = sampleBlur(uImage1, frac(veinCoords / 6), 4 * blurFactor, tx);
+    float4 vein = tex2D(uImage1, frac(veinCoords / 6));
     vein.rgb = float3(0.4f, 0.9f, 0.5f) * vein.r;  
     color += vein;
     

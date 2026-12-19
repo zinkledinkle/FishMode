@@ -31,6 +31,7 @@ public class BubbleDrawer : ModSystem
     private static bool DrawBubbles(SpriteBatch sb, GraphicsDevice device, RenderTarget2D screen, RenderTarget2D screenSwap)
     {
         if (bubbles.Count == 0) return false;
+        Assets.Effects.Bubbles.Asset.Wait();
 
         using var target = ScreenspaceTargetProvider.Shared.Create(device);
 

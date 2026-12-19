@@ -4,6 +4,7 @@ using System;
 using System.Linq;
 using Terraria;
 using Terraria.DataStructures;
+using Terraria.GameContent.Drawing;
 using Terraria.Graphics.CameraModifiers;
 using Terraria.ModLoader;
 
@@ -14,7 +15,7 @@ public class PlayerFishBody : FishBody
     public override float Width => ModContent.GetInstance<FishModeConfig>().BodyWidth;
     public override float SegmentLength => ModContent.GetInstance<FishModeConfig>().BaseSegmentLength;
     private Player Player { get; set; }
-
+    public const float impactFrameThreshold = 35f;
     private int timeInAir;
     private int jumpCooldown = 0;
     public PlayerFishBody(Player player, int segments)
@@ -24,7 +25,7 @@ public class PlayerFishBody : FishBody
     }
     protected override void OnTileCollision(ImpactInfo impact)
     {
-        bool impactFrame = impact.VelAlongNormal > 35f;
+        bool impactFrame = impact.VelAlongNormal > impactFrameThreshold;
         if (!impactFrame)
         {
             base.OnTileCollision(impact);
@@ -33,7 +34,16 @@ public class PlayerFishBody : FishBody
         else Impact = impact; //queue for after impact frame
         if (impactFrame)
         {
+            Player.RemoveAllGrapplingHooks();
+            ParticleOrchestrator.RequestParticleSpawn(true, ParticleOrchestraType.DeadCellsDownDashExplosion, new() { IndexOfPlayerWhoInvokedThis = (byte)Main.myPlayer, PositionInWorld = particles[0].Position });
             ImpactFrame.Initiate(particles[0].Position, Vector2.Normalize(impact.Normal));
+            var p = new Projectile() { Center = particles[0].Position };
+            int radius = (int)(impact.VelAlongNormal / 8f);
+            int minTileX = (int)(p.Center.X / 16f - radius);
+            int maxTileX = (int)(p.Center.X / 16f + radius);
+            int minTileY = (int)(p.Center.Y / 16f - radius);
+            int maxTileY = (int)(p.Center.Y / 16f + radius);
+            p.ExplodeTiles(p.Center, radius, minTileX, maxTileX, minTileY, maxTileY, true, true);
             return;
         }
         if (impact.VelAlongNormal > 22f)

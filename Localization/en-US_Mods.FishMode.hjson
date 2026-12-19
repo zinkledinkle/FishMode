@@ -25,6 +25,7 @@ Configs: {
 		Headers: {
 			Experimental: Experimental
 			CrossMod: Cross-Mod
+			Visual: Visual Header
 		}
 
 		DragonLensPixelateRadialHitboxes: {
@@ -34,6 +35,11 @@ Configs: {
 				Whether or not to apply a pixelation effect to radial hitboxes when visualized in DragonLens.
 				it kinda looks like ass and I'm too lazy to come up with a better pixelation method
 				'''
+		}
+
+		AccuratePlayerLighting: {
+			Label: Accurate Player Lighting
+			Tooltip: ""
 		}
 	}
 
@@ -60,7 +66,7 @@ Krills: {
 
 	Swordfish: {
 		DisplayName: Swordfish
-		Tooltip: Deals higher melee damage at faster speeds, up to 15%
+		Tooltip: Deal higher melee damage and knockback at faster speeds, up to 15%
 	}
 
 	Waves: {
@@ -68,24 +74,9 @@ Krills: {
 		Tooltip: Moving in a wave pattern makes you go faster
 	}
 
-	Slither: {
-		DisplayName: Slither
-		Tooltip: +1 Length (longer fish have higher speeds but bigger hitboxes)
-	}
-
 	Hydrodynamics: {
 		DisplayName: Hydrodynamics
-		Tooltip: Speeds up movement in viscous liquid by 40%
-	}
-
-	ArmoredScales: {
-		DisplayName: Armored Scales
-		Tooltip: +10% Damage Reduction
-	}
-
-	Blubber: {
-		DisplayName: Blubber
-		Tooltip: +25% Damage Reduction, -15% Movement Speed
+		Tooltip: Movement is uninhibited by viscous liquids
 	}
 
 	BubbleBlower: {
@@ -107,6 +98,11 @@ Krills: {
 			'''
 	}
 
+	MegaDoubleBubbleTrouble: {
+		DisplayName: Mega Double Bubble Trouble
+		Tooltip: oh my god
+	}
+
 	Electrogenesis: {
 		DisplayName: Electrogenesis
 		Tooltip: Creates a large electric aura that damages enemies moving at higher speeds
@@ -118,24 +114,84 @@ Krills: {
 		Tooltip: Creates a small electric aura that deals 20 DPS to enemies within it
 	}
 
-	MagicFangs: {
-		DisplayName: Magic Fangs
-		Tooltip: Magic attacks will regenerate mana
-	}
-
 	PistolShrimp: {
 		DisplayName: Pistol Shrimp
 		Tooltip: +60% Ranged projectile velocity
 	}
 
-	Quickfins: {
-		DisplayName: Quickfins
-		Tooltip: +20% movement speed
+	FyshticArts: {
+		DisplayName: Fyshtic Arts
+		Tooltip: Mods.FishMode.Krills.FyshticArts.Tooltip
 	}
 
-	Radiance: {
-		DisplayName: Radiance
-		Tooltip: Makes you emit a very strong light
+	Bowfin: {
+		DisplayName: Bowfin
+		Tooltip: Mods.FishMode.Krills.Bowfin.Tooltip
+	}
+
+	VampireSquid: {
+		DisplayName: Vampire Squid
+		Tooltip: Mods.FishMode.Krills.VampireSquid.Tooltip
+	}
+
+	Symbiosis: {
+		DisplayName: Symbiosis
+		Tooltip: Mods.FishMode.Krills.Symbiosis.Tooltip
+	}
+
+	Pufferfish: {
+		DisplayName: Pufferfish
+		Tooltip: Mods.FishMode.Krills.Pufferfish.Tooltip
+	}
+
+	Krakatation: {
+		DisplayName: Krakatation
+		Tooltip: Mods.FishMode.Krills.Krakatation.Tooltip
+	}
+
+	Ghostfish: {
+		DisplayName: Ghostfish
+		Tooltip: Mods.FishMode.Krills.Ghostfish.Tooltip
+	}
+
+	MagicBath: {
+		DisplayName: Magic Bath
+		Tooltip: Mods.FishMode.Krills.MagicBath.Tooltip
+	}
+
+	Lamprey: {
+		DisplayName: Lamprey
+		Tooltip: Mods.FishMode.Krills.Lamprey.Tooltip
+	}
+
+	MelagicTouch: {
+		DisplayName: Melagic Touch
+		Tooltip: Mods.FishMode.Krills.MelagicTouch.Tooltip
+	}
+
+	Excalibut: {
+		DisplayName: Excalibut
+		Tooltip: Mods.FishMode.Krills.Excalibut.Tooltip
+	}
+
+	ChallengerDeep: {
+		DisplayName: Challenger Deep
+		Tooltip: Mods.FishMode.Krills.ChallengerDeep.Tooltip
+	}
+
+	OutTheShuckinWay: {
+		DisplayName: Out The Shuckin Way
+		Tooltip: Mods.FishMode.Krills.OutTheShuckinWay.Tooltip
+	}
+
+	Mananibble: {
+		DisplayName: Mananibble
+		Tooltip: Mods.FishMode.Krills.Mananibble.Tooltip
+	}
+
+	ManaDischarge: {
+		DisplayName: Mana Discharge
+		Tooltip: Mods.FishMode.Krills.ManaDischarge.Tooltip
 	}
 }
 
@@ -157,8 +213,8 @@ Projectiles: {
 
 Buffs: {
 	Electrified_NPC: {
-		DisplayName: Electrified_ N P C
-		Description: Mods.FishMode.Buffs.Electrified_NPC.Description
+		DisplayName: Electrified
+		Description: Moving hurts
 	}
 }
 
@@ -169,4 +225,5 @@ UI: {
 	3StarLocked: Must defeat Skeletron before obtaining 3 star Krills!
 	4StarLocked: Must defeat a Mechanical Boss before obtaining 4 star Krills!
 	5StarLocked: Must defeat Golem before obtaining 5 star Krills!
+	6StarLocked: Must defeat Moon Lord before obtaining 6 star Krills!
 }

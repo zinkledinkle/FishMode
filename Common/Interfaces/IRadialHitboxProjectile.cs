@@ -2,6 +2,7 @@ using Daybreak.Hooks.V1;
 using Daybreak.Rendering.V1;
 using DragonLens.Content.Tools.Visualization;
 using DragonLens.Core.Loaders.UILoading;
+using FishMode.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoMod.Cil;
@@ -19,31 +20,15 @@ public interface IRadialHitboxProjectile
     public float Radius { get; set; }
 }
 
-public class RadialHitboxProjectileManager
+public static class RadialHitboxProjectileManager
 {
     [OnLoad]
-    public static void Load()
-    {
-        On_Projectile.Colliding += static (orig, self, rect, targetRect) =>
-        {
-            if (self.ModProjectile is not IRadialHitboxProjectile radial) return orig(self, rect, targetRect);
-            return CircleVAABBCollision(self.Center, radial.Radius, targetRect);
-        };
-    }
-    private static bool CircleVAABBCollision(Vector2 circleCenter, float radius, Rectangle aabb)
-    {
-        var off = circleCenter - aabb.Center.ToVector2();
-        if (Math.Abs(off.X) > aabb.Width / 2f + radius
-        || Math.Abs(off.Y) > aabb.Height / 2f + radius) return false;
-        if (Math.Abs(off.X) < aabb.Width / 2f || Math.Abs(off.Y) < aabb.Height / 2f) return true;
-        var distSq = 
-            (off.X - aabb.Width / 2f) * (off.X - aabb.Width / 2f) +
-            (off.Y - aabb.Height / 2f) * (off.Y - aabb.Height / 2f);
-        return distSq < radius * radius;
-    }
+    public static void Load() => 
+        On_Projectile.Colliding += static (orig, self, rect, targetRect) => 
+            (self.ModProjectile is not IRadialHitboxProjectile radial) ? orig(self, rect, targetRect) : targetRect.CircleVAABBCollision(self.Center, radial.Radius);
 }
 [JITWhenModsEnabled("DragonLens")]
-public class RadialHitboxDragonLensSupport
+public static class RadialHitboxDragonLensSupport
 {
     private record struct RadialHitbox(Vector2 Center, float Radius);
     private static readonly List<RadialHitbox> radialHitboxes = [];

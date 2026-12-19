@@ -4,11 +4,11 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 using Terraria;
 using Terraria.GameInput;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 
@@ -18,7 +18,7 @@ public class KrillTreePlayer : ModPlayer
 {
     public KrillTree KrillTree { get; init; } = new();
     public float KrillPoints { get; set; } = 0f;
-    private readonly bool[] deactivatedForCombo = new bool[5];
+    private readonly bool[] deactivatedForCombo = new bool[Krill.MaxLevel];
     private Dictionary<int, int> NPCKillCounts = [];
     private static readonly Dictionary<int, float> EventClearedRewards = new() {
         { GameEventClearedID.DefeatedGoblinArmy, 2f },
@@ -57,26 +57,23 @@ public class KrillTreePlayer : ModPlayer
         if (PlayerInput.GetPressedKeys().Contains(Keys.LeftControl) && PlayerInput.GetPressedKeys().Contains(Keys.LeftShift) && PlayerInput.GetPressedKeys().Contains(Keys.K))
         {
             KrillTree.ClearUnlocks();
-            KrillTree.activated[0] = -1;
-            KrillTree.activated[1] = -1;
-            KrillTree.activated[2] = -1;
-            KrillTree.activated[3] = -1;
-            KrillTree.activated[4] = -1;
+            for (int i = 0; i < Krill.MaxLevel; i++)
+                KrillTree.activated[i] = -1;
         }
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < Krill.MaxLevel; i++)
         {
             deactivatedForCombo[i] = false;
             var type = KrillTree.activated[i];
             if (type == -1) continue;
             KrillTree.Krills[type].Reset();
         }
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < Krill.MaxLevel; i++)
         {
             var type = KrillTree.activated[i];
             if (type == -1) continue;
             var krill = KrillTree.Krills[type];
             if (krill.Combinations.Count == 0) continue;
-            for (int j = 0; j < 5; j++)
+            for (int j = 0; j < Krill.MaxLevel; j++)
             {
                 if (j == i) continue;
                 if (!krill.Combinations.Contains(KrillTree.activated[j])) continue;
@@ -86,7 +83,7 @@ public class KrillTreePlayer : ModPlayer
                 deactivatedForCombo[j] = deactivate;
             }
         }
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < Krill.MaxLevel; i++)
         {
             var type = KrillTree.activated[i];
             if (type == -1 || deactivatedForCombo[i]) continue;
@@ -95,7 +92,7 @@ public class KrillTreePlayer : ModPlayer
     }
     public override void UpdateVisibleAccessories()
     {
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < Krill.MaxLevel; i++)
         {
             var type = KrillTree.activated[i];
             if (type == -1 || deactivatedForCombo[i]) continue;
@@ -126,26 +123,23 @@ public class KrillTreePlayer : ModPlayer
     }
     public override void ResetEffects()
     {
-        if (Main.mouseMiddle && Main.mouseMiddleRelease) KrillPoints ++;
+        if (Main.mouseMiddle && Main.mouseMiddleRelease) KrillPoints++;
     }
     public override void SaveData(TagCompound tag)
     {
-        tag.Add("KrillTreeUnlocks", KrillTree.SerializeForSaving());
+        tag.Add("KrillTreeUnlocks", KrillTree.SerializeUnlocks());
         tag.Add("KrillTreePoints", KrillPoints);
-        tag.Add("ActivatedKrills", KrillTree.activated);
+        tag.Add("ActivatedKrills", KrillTree.SerializeActivated());
         tag.Add("NPCKillCounts", JsonSerializer.Serialize(NPCKillCounts));
     }
     public override void LoadData(TagCompound tag)
     {
-        if (tag.TryGet("KrillTreeUnlocks", out int[] unlocks))
-            KrillTree.LoadSaveData(unlocks);
+        if (tag.TryGet("KrillTreeUnlocks", out string[] unlocks))
+            KrillTree.LoadUnlocks(unlocks);
         if (tag.TryGet("KrillTreePoints", out float points))
             KrillPoints = points;
-        if (tag.TryGet("ActivatedKrills", out int[] krills))
-        {
-            for (int i = 0; i < KrillTree.activated.Length; i++)
-                KrillTree.activated[i] = krills[i];
-        }
+        if (tag.TryGet("ActivatedKrills", out string[] krills))
+            KrillTree.LoadActivated(krills);
         if (tag.TryGet("NPCKillCounts", out string serializedKills))
         {
             var kills = JsonSerializer.Deserialize<Dictionary<int, int>>(serializedKills);

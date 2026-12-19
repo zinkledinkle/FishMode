@@ -48,7 +48,7 @@ public abstract class FishBody
         for (int i = 0; i < segments; i++)
         {
             float mass = i == 0 ? BaseSegmentMass * 1.5f : BaseSegmentMass;
-            EntityParticle particle = new(pos + Vector2.UnitY * i * SegmentLength, mass, Width / 2f);
+            EntityParticle particle = new(pos, mass, Width / 2f);
             particles.Add(particle);
         }
 

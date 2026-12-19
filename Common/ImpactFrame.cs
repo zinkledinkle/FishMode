@@ -4,8 +4,6 @@ using Microsoft.Xna.Framework.Graphics;
 using System;
 using Terraria;
 using Terraria.Graphics.Effects;
-using Terraria.Map;
-using Terraria.ModLoader;
 
 namespace FishMode.Common;
 

@@ -6,22 +6,21 @@ using System;
 using Microsoft.Xna.Framework.Graphics;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
-using FishMode.Content.KrillTree.Krills;
 
 namespace FishMode.Content.KrillTree;
 
 public abstract class Krill : ModTexturedType, ILocalizedModType
 {
+    public const int MaxLevel = 6;
     public string LocalizationCategory => "Krills";
     public LocalizedText DisplayName => Language.GetOrRegister(this.GetLocalizationKey("DisplayName"), PrettyPrintName);
-    public LocalizedText Tooltip => Language.GetOrRegister(this.GetLocalizationKey("Tooltip"), () => "");
+    public LocalizedText Tooltip => Language.GetOrRegister(this.GetLocalizationKey("Tooltip"), () => this.GetLocalizationKey("Tooltip"));
     private protected Lazy<Asset<Texture2D>> _lazy;
     public Texture2D TextureValue => _lazy.Value.Value;
     public int _id;
     public abstract int Level { get; }
     public abstract Vector2 Position { get; }
-    internal List<int> IDRequirements { get; } = [];
-    public virtual IReadOnlyList<Type> Requirements => [typeof(Waves)];
+    public virtual IReadOnlyList<Type> UnlockTypes => [];
     public virtual IReadOnlyList<Type> CombinesWith => [];
     public List<int> Combinations { get; } = [];
     public List<int> Unlocks { get; } = [];
@@ -29,6 +28,7 @@ public abstract class Krill : ModTexturedType, ILocalizedModType
     {
         ModTypeLookup<Krill>.Register(this);
         KrillTree.Register(this);
+        LocalizationLoader.UpdateLocalizationFilesForMod(Mod);
     }
     public virtual void Reset() { }
     public abstract void Apply(Player player);

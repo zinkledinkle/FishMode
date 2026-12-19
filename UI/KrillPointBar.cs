@@ -2,6 +2,7 @@ using Daybreak.Rendering.V1;
 using FishMode.Common;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics.PackedVector;
 using System;
 using System.Collections.Generic;
 using Terraria;
@@ -48,9 +49,9 @@ public class KrillPointBarSystem : ModSystem
 }
 public class KrillPointBar : UIElement
 {
-    private GameTime? GameTime { get; set; }
     public Vector2 offset;
     private float glow = 0f;
+    public float alpha = 1f;
     public float MeterLevel { get; private set; } = 0f;
     private float points = 0f;
     private float lerpedPoints = 0f;
@@ -85,14 +86,14 @@ public class KrillPointBar : UIElement
             MeterLevel = lerpedPoints % 1f;
 
             spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.Default, Main.Rasterizer, null, Main.UIScaleMatrix);
-            spriteBatch.Draw(bar, rect, null, Color.White);
+            spriteBatch.Draw(bar, rect, null, Color.White * alpha);
 
             int availablePoints = (int)points;
             var textPos = rect.Bottom() + new Vector2(0, 50);
             var text = availablePoints.ToString();
             var font = FontAssets.DeathText.Value;
             var origin = font.MeasureString(text) / 2f;
-            ChatManager.DrawColorCodedStringWithShadow(spriteBatch, font, text, textPos, Color.White, Color.Blue with { A = 0 } * 0.5f, 0f, origin, Vector2.One, -1, 4f);
+            ChatManager.DrawColorCodedStringWithShadow(spriteBatch, font, text, textPos, Color.White * alpha, Color.Blue with { A = 0 } * 0.5f * alpha, 0f, origin, Vector2.One, -1, 4f);
 
             rect.X += xPadding;
             rect.Width -= xPadding * 2;
@@ -110,7 +111,7 @@ public class KrillPointBar : UIElement
             shader.Parameters["uProgress"].SetValue(MeterLevel);
             shader.CurrentTechnique.Passes[0].Apply();
 
-            var color = Color.Lerp(new Color(0f, 0.3f, 0.8f), Color.White, glow * 0.5f);
+            var color = Color.Lerp(new Color(0f, 0.3f, 0.8f), Color.White * alpha, glow * 0.5f);
             spriteBatch.Draw(pixel, rect, null, color);
         }
         scope.Dispose();
@@ -118,7 +119,6 @@ public class KrillPointBar : UIElement
 }
 public class KrillPointBarState : UIState
 {
-    private GameTime GameTime { get; set; }
     private static KrillPointBar meter;
     private static float enter = 0f;
     private static SoundStyle Plink = Assets.Sounds.UI.KrillParticle.Asset with { Type = SoundType.Sound, Volume = 0.4f, MaxInstances = 3, PitchVariance = 1.5f };
@@ -131,10 +131,10 @@ public class KrillPointBarState : UIState
             HAlign = 0.95f,
             VAlign = 0.5f
         };
-        meter.SnapValue(KTP.KrillPoints);
+        if (KTP is not null) meter.SnapValue(KTP.KrillPoints);
         Append(meter);
     }
-    private static KrillTreePlayer KTP => Main.LocalPlayer.GetModPlayer<KrillTreePlayer>();
+    private static KrillTreePlayer? KTP => Main.LocalPlayer.TryGetModPlayer<KrillTreePlayer>(out var xtp) ? xtp : null;
     public void SpawnParticles(float amount, Vector2 position)
     {
         SoundEngine.PlaySound(Spawn);
@@ -161,8 +161,8 @@ public class KrillPointBarState : UIState
     public override void Update(GameTime gameTime)
     {
         if (Main.gamePaused) return;
-        GameTime = gameTime;
         enter = MathHelper.Clamp(enter + (float)gameTime.ElapsedGameTime.TotalSeconds * (particles.Count > 0 ? 1 : -1), 0, 1);
+        meter.alpha = enter;
         for (int i = particles.Count - 1; i  >= 0; i--)
         {
             var particle = particles[i];

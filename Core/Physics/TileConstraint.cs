@@ -1,3 +1,4 @@
+using FishMode.Common;
 using FishMode.Utilities;
 using Microsoft.Xna.Framework;
 using System;
@@ -88,7 +89,8 @@ public class TileConstraint(IParticle particle) : IConstraint
 
         float i = Particle.Mass * Particle.Radius * Particle.Radius / 2f;
         float j = -2f * velAlongNormal;
-        Particle.Velocity += j * normal;
+        var lol = velAlongNormal > PlayerFishBody.impactFrameThreshold ? 8f : 1f;
+        Particle.Velocity /*+*/= j * normal * lol;
         Particle.Velocity *= Particle.Restitution;
 
         var tileX = rect.X / 16;

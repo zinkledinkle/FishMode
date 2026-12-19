@@ -6,7 +6,6 @@ using Terraria.GameContent.Generation;
 using Terraria.ID;
 using Terraria.IO;
 using Terraria.ModLoader;
-using Terraria.ObjectData;
 using Terraria.WorldBuilding;
 
 namespace FishMode.Common.VanillaChanges;
@@ -24,11 +23,6 @@ public class WaterWorld : ModSystem
             c.GotoNext(i => i.MatchLdcI4(WallID.HardenedSand));
             c.Next.Operand = int.MaxValue;
         });
-    }
-    public override void PostSetupContent()
-    {
-        for (int i = 0; i < Main.tileWaterDeath.Length; i++) Main.tileWaterDeath[i] = false;
-        for (int i = 0; i < TileObjectData._data.Count; i++) TileObjectData._data[i]?.WaterDeath = false;
     }
     public override void ModifyWorldGenTasks(List<GenPass> tasks)
     {
